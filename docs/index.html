@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MT5 AI</title>
+<meta name="theme-color" content="#17212B">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MT5 AI">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png" type="image/png">
+<style>
+:root {
+  --bg: #EDF0F3; --surface: #FAFBFC; --ink: #17212B; --muted: #55616D; --line: #D4D9DF; --track: #DDE2E7;
+  --win: #17734F; --loss: #B23A2E; --brass: #8A5F0E; --win-bg: #E3F1EA; --loss-bg: #F7E5E2; --brass-bg: #F3EAD6;
+  --shadow: 0 1px 0 rgba(23, 33, 43, .04);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #10161C; --surface: #19212A; --ink: #E8ECF0; --muted: #9AA6B1; --line: #2B3641; --track: #2A343E;
+    --win: #52C193; --loss: #F2877A; --brass: #E0A845; --win-bg: #17302A; --loss-bg: #38211F; --brass-bg: #33290F;
+    --shadow: none;
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 var(--font);
+  font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+  padding: env(safe-area-inset-top) 0 0;
+}
+button, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; border-radius: 6px; }
+
+.top {
+  position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 12px 16px 10px;
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line);
+}
+.brand { font-weight: 700; font-size: 17px; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+.brand i { width: 9px; height: 9px; border-radius: 50%; background: var(--brass); display: inline-block; }
+.brand.stale i { background: var(--loss); }
+.age { font-size: 13px; color: var(--muted); text-align: right; }
+.age.stale { color: var(--loss); font-weight: 600; }
+.notice { margin: 12px 16px 0; padding: 10px 12px; border-radius: 10px; font-size: 14px; background: var(--brass-bg); }
+.notice.bad { background: var(--loss-bg); }
+
+main { padding: 12px 16px calc(84px + env(safe-area-inset-bottom)); max-width: 720px; margin: 0 auto; }
+section { margin-bottom: 20px; }
+h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; letter-spacing: 0; }
+.sub { color: var(--muted); font-size: 13px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; box-shadow: var(--shadow); }
+.card + .card { margin-top: 10px; }
+
+/* hero */
+.hero { border-left: 6px solid var(--muted); padding-left: 14px; }
+.hero.good { border-left-color: var(--win); }
+.hero.warn { border-left-color: var(--brass); }
+.hero.bad { border-left-color: var(--loss); }
+.hero h1 { font-size: 27px; line-height: 1.15; margin: 0 0 6px; letter-spacing: -0.02em; font-weight: 700; }
+.hero p { margin: 0; }
+.hero .why { font-size: 17px; }
+.hero .meta { margin-top: 10px; font-size: 14px; color: var(--muted); }
+.hero .meta b { color: var(--ink); font-weight: 600; }
+
+/* bars */
+.bars { display: grid; gap: 9px; margin-top: 10px; }
+.bar-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: 14px; }
+.bar-row .track { grid-column: 1 / -1; height: 6px; background: var(--track); border-radius: 3px; overflow: hidden; }
+.bar-row .fill { height: 100%; background: var(--brass); border-radius: 3px; }
+.bar-row .n { color: var(--muted); }
+
+/* teknik */
+.tech-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.tech-head b { font-size: 16px; }
+.chip { display: inline-block; font-size: 12px; line-height: 1; padding: 5px 8px; border-radius: 999px; background: var(--track); color: var(--ink); white-space: nowrap; }
+.chip.good { background: var(--win-bg); color: var(--win); }
+.chip.bad { background: var(--loss-bg); color: var(--loss); }
+.chip.warn { background: var(--brass-bg); color: var(--brass); }
+.gauge { position: relative; height: 8px; background: var(--track); border-radius: 4px; margin: 10px 0 18px; }
+.gauge .fill { position: absolute; inset: 0 auto 0 0; background: var(--ink); border-radius: 4px; opacity: .78; }
+.gauge .fill.reach { background: var(--win); opacity: 1; }
+.gauge .tick { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--brass); }
+.gauge .tick span { position: absolute; top: 15px; left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--brass); white-space: nowrap; }
+.kv { font-size: 14px; margin: 4px 0 0; }
+.kv span { color: var(--muted); }
+
+/* prestasi */
+.seg { display: flex; background: var(--track); border-radius: 10px; padding: 3px; margin-bottom: 12px; }
+.seg button { flex: 1; border: 0; background: transparent; padding: 9px 4px; border-radius: 8px; min-height: 40px; cursor: pointer; font-size: 14px; }
+.seg button[aria-pressed="true"] { background: var(--surface); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.col h3 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 4px; letter-spacing: 0; }
+.big { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+.pos { color: var(--win); } .neg { color: var(--loss); } .flat { color: var(--ink); }
+.small { font-size: 13px; color: var(--muted); margin-top: 3px; }
+.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.chart h3 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 2px; }
+.chart svg { width: 100%; max-width: 200px; height: auto; display: block; touch-action: manipulation; }
+.chart .tip { font-size: 12px; color: var(--muted); min-height: 16px; margin-top: 2px; }
+details.table { margin-top: 10px; font-size: 13px; }
+details.table summary { color: var(--muted); cursor: pointer; min-height: 28px; }
+details.table table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+details.table th, details.table td { text-align: right; padding: 3px 4px; border-bottom: 1px solid var(--line); }
+details.table th:first-child, details.table td:first-child { text-align: left; }
+
+/* entry */
+.strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.strip div { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 6px; text-align: center; }
+.strip b { display: block; font-size: 18px; }
+.strip span { font-size: 12px; color: var(--muted); }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.filters button, .filters select { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 8px 12px; min-height: 40px; cursor: pointer; font-size: 14px; }
+.filters button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.entry { display: grid; grid-template-columns: 5px 1fr auto; gap: 0 12px; padding: 12px 12px 12px 0; overflow: hidden; }
+.entry .stripe { background: var(--muted); border-radius: 0 3px 3px 0; grid-row: 1 / span 3; }
+.entry.win .stripe { background: var(--win); } .entry.loss .stripe { background: var(--loss); }
+.entry.waiting .stripe, .entry.open .stripe { background: var(--brass); }
+.entry .l1 { font-weight: 600; }
+.entry .r { font-size: 20px; font-weight: 700; text-align: right; letter-spacing: -0.01em; }
+.entry .r small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+.entry .l2 { grid-column: 2 / span 2; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.entry .note { grid-column: 2 / span 2; font-size: 14px; margin-top: 6px; }
+.empty { text-align: center; color: var(--muted); padding: 28px 12px; }
+.empty b { color: var(--ink); display: block; margin-bottom: 4px; font-size: 16px; }
+
+nav.tabs {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; background: var(--surface);
+  border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom);
+}
+nav.tabs button { flex: 1; border: 0; background: transparent; padding: 11px 4px 10px; min-height: 56px; font-size: 13px; color: var(--muted); cursor: pointer; }
+nav.tabs button b { display: block; font-size: 15px; margin-bottom: 1px; color: inherit; }
+nav.tabs button[aria-current="page"] { color: var(--ink); box-shadow: inset 0 3px 0 var(--brass); }
+nav.tabs button[aria-current="page"] b { font-weight: 700; }
+@media (min-width: 720px) { .strip b { font-size: 22px; } }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<header class="top" id="top"></header>
+<div id="notice"></div>
+<main id="main" aria-live="polite"></main>
+<nav class="tabs" aria-label="Bahagian">
+  <button data-tab="now"><b>Sekarang</b>keputusan</button>
+  <button data-tab="perf"><b>Prestasi</b>teknik</button>
+  <button data-tab="entry"><b>Entry</b>sejarah</button>
+</nav>
+<script>
+(function () {
+  "use strict";
+  var DATA_URL = "data/dashboard.json";
+  var REFRESH_MS = 60000;
+  var STALE_MIN = 35;
+  var state = { data: null, error: null, tab: "now", win: "all", filter: "all", tech: "all" };
+  var STATUS_MS = { STRONG: "Kukuh", NEUTRAL: "Neutral", FAILING: "Gagal", INSUFFICIENT: "Data kurang" };
+  var WIN_LABEL = { today: "Hari ini", d7: "7 hari", all: "Semua" };
+
+  function h(tag, props) {
+    var el = document.createElement(tag);
+    var i = 2;
+    if (props) {
+      for (var k in props) {
+        if (!Object.prototype.hasOwnProperty.call(props, k) || props[k] == null || props[k] === false) continue;
+        if (k === "class") el.className = props[k];
+        else if (k === "text") el.textContent = props[k];
+        else if (k.slice(0, 2) === "on") el.addEventListener(k.slice(2), props[k]);
+        else el.setAttribute(k, props[k] === true ? "" : props[k]);
+      }
+    }
+    for (; i < arguments.length; i++) add(el, arguments[i]);
+    return el;
+  }
+  function add(el, kid) {
+    if (kid == null || kid === false) return;
+    if (Array.isArray(kid)) { kid.forEach(function (k) { add(el, k); }); return; }
+    el.appendChild(typeof kid === "string" || typeof kid === "number" ? document.createTextNode(String(kid)) : kid);
+  }
+  var NF = new Intl.NumberFormat("ms-MY");
+  function fmtR(x, digits) {
+    if (x == null) return "—";
+    var d = digits == null ? 2 : digits;
+    return (x > 0 ? "+" : "") + Number(x).toFixed(d) + "R";
+  }
+  function tone(x) { return x == null ? "flat" : x > 0 ? "pos" : x < 0 ? "neg" : "flat"; }
+  function pct(x) { return x == null ? "—" : Math.round(x) + "%"; }
+  function when(iso) {
+    var t = Date.parse(iso);
+    if (isNaN(t)) return "—";
+    return new Intl.DateTimeFormat("ms-MY", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(t));
+  }
+  function ago(iso) {
+    var t = Date.parse(iso);
+    if (isNaN(t)) return "—";
+    var s = Math.max(0, Math.round((Date.now() - t) / 1000));
+    if (s < 60) return "baru sahaja";
+    var m = Math.floor(s / 60);
+    if (m < 60) return m + " min lalu";
+    var hr = Math.floor(m / 60);
+    if (hr < 24) return hr + " j " + (m % 60) + " min lalu";
+    var d = Math.floor(hr / 24);
+    return d + " hari " + (hr % 24) + " j lalu";
+  }
+  function monthLabel(m) {
+    var parts = String(m).split("-");
+    var names = ["Jan", "Feb", "Mac", "Apr", "Mei", "Jun", "Jul", "Ogo", "Sep", "Okt", "Nov", "Dis"];
+    return (names[Number(parts[1]) - 1] || m) + " " + String(parts[0]).slice(2);
+  }
+
+  /* ---------------- bahagian kepala dan notis ---------------- */
+  function ageMinutes() {
+    if (!state.data) return null;
+    var t = Date.parse(state.data.generated_utc);
+    return isNaN(t) ? null : (Date.now() - t) / 60000;
+  }
+  function renderTop() {
+    var d = state.data;
+    var mins = ageMinutes();
+    var stale = mins == null || mins > STALE_MIN;
+    var top = document.getElementById("top");
+    top.textContent = "";
+    top.appendChild(h("div", { class: "brand" + (d && stale ? " stale" : "") }, h("i"), d ? d.symbol : "MT5 AI"));
+    top.appendChild(h("div", { class: "age" + (d && stale ? " stale" : "") }, d ? "Dikemas kini " + ago(d.generated_utc) : (state.error ? "Tiada data" : "Memuatkan")));
+    var notice = document.getElementById("notice");
+    notice.textContent = "";
+    if (state.error && !d) {
+      notice.appendChild(h("div", { class: "notice bad" }, state.error));
+    } else if (d && stale) {
+      notice.appendChild(h("div", { class: "notice bad" },
+        "Data lapuk. Penerbit di komputer mungkin berhenti, atau komputer tidur. Angka di bawah ialah keadaan " + ago(d.generated_utc) + "."));
+    } else if (d && state.error) {
+      notice.appendChild(h("div", { class: "notice" }, "Tidak dapat memuat data terkini. Memaparkan data tersimpan."));
+    } else if (d && d.errors && d.errors.length) {
+      notice.appendChild(h("div", { class: "notice" }, "Sebahagian data tidak dapat dibaca: " + d.errors.join(", ") + "."));
+    }
+  }
+
+  /* ---------------- Sekarang ---------------- */
+  function heroTone(now) {
+    if (!now.available) return "";
+    if (now.status === "ACCEPTED" || now.status === "PENDING_PLACED") return "good";
+    if (now.tone === "bad") return "bad";
+    return "warn";
+  }
+  function renderNow(d) {
+    var out = [];
+    var now = d.now || {};
+    var title, why;
+    if (!now.available) { title = "Belum ada kitaran"; why = "Enjin execution belum merekod keputusan."; }
+    else if (now.status === "ACCEPTED") { title = "Order dihantar"; why = now.headline; }
+    else if (now.status === "PENDING_PLACED") { title = "Limit diletakkan"; why = now.headline; }
+    else if (now.status === "NO_CANDIDATE") { title = "Tiada calon"; why = now.headline; }
+    else if (now.status === "BLOCKED") { title = "Tiada entry"; why = now.headline; }
+    else { title = now.status_label || "Status"; why = now.headline; }
+    var c = now.candidate;
+    var meta = [];
+    if (c) {
+      meta.push(h("div", null, h("b", null, c.strategy), " ", c.side || "", c.rank != null ? " · rank " + c.rank : "",
+        c.ai_priority != null ? " · AI " + c.ai_priority.toFixed(1) : ""));
+      if (c.entry != null) meta.push(h("div", null, "Masuk " + c.entry + " · SL " + c.sl + " · TP " + c.tp));
+    }
+    var why24 = d.why || {};
+    if (why24.last_entry_utc) {
+      meta.push(h("div", null, "Entry terakhir dibuka " + ago(why24.last_entry_utc) + " (" + when(why24.last_entry_utc) + ")"));
+    } else if (d.entries && d.entries.available) {
+      meta.push(h("div", null, "Belum ada entry yang dibuka."));
+    }
+    if (now.updated_utc) meta.push(h("div", null, "Keputusan " + ago(now.updated_utc)));
+    out.push(h("section", null, h("div", { class: "card hero " + heroTone(now) },
+      h("h1", null, title), h("p", { class: "why" }, why), h("div", { class: "meta" }, meta))));
+
+    // sebab tak entry, 24 jam
+    var w = d.why || {};
+    var secWhy = h("section", null, h("h2", null, "Kenapa tiada entry (24 jam)"));
+    var card = h("div", { class: "card" });
+    if (!w.available || !w.cycles) {
+      card.appendChild(h("div", { class: "sub" }, "Belum ada kitaran direkodkan dalam 24 jam."));
+    } else {
+      card.appendChild(h("div", null, NF.format(w.cycles) + " kitaran: ", h("b", { class: w.passed ? "pos" : "" }, w.passed + " lulus jadi order"),
+        ", " + NF.format(w.blocked) + " disekat"));
+      var bars = h("div", { class: "bars" });
+      (w.by_gate || []).forEach(function (g) {
+        bars.appendChild(h("div", { class: "bar-row" }, h("span", null, g.label), h("span", { class: "n" }, NF.format(g.count) + " · " + Math.round(g.share * 100) + "%"),
+          h("div", { class: "track" }, h("div", { class: "fill", style: "width:" + Math.max(2, Math.round(g.share * 100)) + "%" }))));
+      });
+      card.appendChild(bars);
+    }
+    secWhy.appendChild(card);
+    out.push(secWhy);
+
+    // setiap teknik
+    var min = d.settings && d.settings.min_base;
+    var secTech = h("section", null, h("h2", null, "Setiap teknik"));
+    (d.techniques || []).forEach(function (t) {
+      var chips = [];
+      if (t.enabled === false) chips.push(h("span", { class: "chip bad" }, "Dimatikan"));
+      else if (t.trade === false) chips.push(h("span", { class: "chip warn" }, "Rekod sahaja"));
+      else chips.push(h("span", { class: "chip good" }, "Aktif"));
+      var tc = h("div", { class: "card" },
+        h("div", { class: "tech-head" }, h("b", null, t.label || t.name, t.entry_tf ? " " + t.entry_tf : ""), h("span", null, chips)));
+      if (t.score == null) {
+        tc.appendChild(h("div", { class: "sub" }, "Belum ada keputusan teknik ini."));
+      } else {
+        var reach = min != null && t.score >= min;
+        var gauge = h("div", { class: "gauge", role: "img", "aria-label": "Skor " + t.score + (min != null ? " daripada minimum " + min : "") },
+          h("div", { class: "fill" + (reach ? " reach" : ""), style: "width:" + Math.max(1, Math.min(100, t.score)) + "%" }),
+          min != null ? h("div", { class: "tick", style: "left:" + Math.min(100, min) + "%" }, h("span", null, "min " + min)) : null);
+        tc.appendChild(gauge);
+        tc.appendChild(h("div", { class: "kv" }, h("span", null, "Skor terkini "), h("b", null, t.score.toFixed(1)), t.side ? " " + t.side : "",
+          t.best24 != null ? h("span", null, " · tertinggi 24 jam ") : null, t.best24 != null ? h("b", null, t.best24.toFixed(1)) : null));
+      }
+      if (t.trade === false) {
+        tc.appendChild(h("div", { class: "kv" }, h("span", null, "Teknik ini tidak menghantar order. Isyaratnya direkod untuk kajian.")));
+      } else if (t.last_cycle) {
+        var lc = t.last_cycle;
+        tc.appendChild(h("div", { class: "kv" }, h("span", null, "Kitaran terakhir: "), lc.why, h("span", null, " · " + ago(lc.time_utc))));
+        if (t.cycles24) {
+          var gates = (t.gates24 || []).map(function (g) { return g.label + " ×" + g.count; }).join(", ");
+          tc.appendChild(h("div", { class: "kv" }, h("span", null, "24 jam: " + t.cycles24 + " kitaran, " + t.passed24 + " lulus" + (gates ? ". Sekatan: " : "")), gates));
+        }
+      } else if (t.score != null) {
+        tc.appendChild(h("div", { class: "kv" }, h("span", null, "Belum pernah dipilih oleh enjin execution (skor belum cukup atau calon lain lebih tinggi).")));
+      }
+      secTech.appendChild(tc);
+    });
+    out.push(secTech);
+
+    // kitaran terkini
+    var rec = (w.recent || []);
+    if (rec.length) {
+      var det = h("details", { class: "table" }, h("summary", null, "Kitaran execution terkini (" + rec.length + ")"));
+      var list = h("div", null);
+      rec.forEach(function (r) {
+        list.appendChild(h("div", { class: "kv", style: "border-bottom:1px solid var(--line);padding:6px 0" },
+          h("b", null, (r.strategy || "—") + (r.side ? " " + r.side : "")), h("span", null, " · " + when(r.time_utc)), h("div", null, r.why)));
+      });
+      det.appendChild(list);
+      out.push(h("section", null, det));
+    }
+    return out;
+  }
+
+  /* ---------------- Prestasi ---------------- */
+  function barChart(values, counts, months, kind) {
+    var W = 160, H = 80, base = 35, n = values.length;
+    var max = 0;
+    values.forEach(function (v) { max = Math.max(max, Math.abs(v)); });
+    var wrap = h("div", { class: "chart" });
+    var any = counts.some(function (c) { return c > 0; });
+    var tip = h("div", { class: "tip" }, any ? "Sentuh satu bar." : "Belum ada data.");
+    var NS = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", kind + " mengikut bulan");
+    function el(name, attrs) { var e = document.createElementNS(NS, name); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
+    var slot = W / n, bw = Math.max(5, slot - 4);
+    svg.appendChild(el("line", { x1: 0, x2: W, y1: base, y2: base, stroke: "var(--line)", "stroke-width": 1 }));
+    values.forEach(function (v, i) {
+      var x = i * slot + (slot - bw) / 2;
+      var hh = max > 0 ? Math.max(counts[i] > 0 ? 2 : 0, Math.abs(v) / max * 29) : 0;
+      var y = v >= 0 ? base - hh : base;
+      var rect = el("rect", { x: x, y: y, width: bw, height: hh, rx: 2, fill: v >= 0 ? "var(--win)" : "var(--loss)", opacity: counts[i] > 0 ? 1 : 0.15 });
+      svg.appendChild(rect);
+      var hit = el("rect", { x: i * slot, y: 0, width: slot, height: H - 16, fill: "transparent" });
+      hit.addEventListener("click", function () {
+        tip.textContent = monthLabel(months[i]) + ": " + (counts[i] ? fmtR(v) + " dari " + counts[i] : "tiada data");
+      });
+      svg.appendChild(hit);
+    });
+    [0, n - 1].forEach(function (i) {
+      var t = el("text", { x: i === 0 ? 0 : W, y: H - 2, "text-anchor": i === 0 ? "start" : "end", "font-size": 11, fill: "var(--muted)" });
+      t.textContent = monthLabel(months[i]);
+      svg.appendChild(t);
+    });
+    wrap.appendChild(svg);
+    wrap.appendChild(tip);
+    return wrap;
+  }
+  function renderPerfRow(r, min, win) {
+    var hist = r.history || {};
+    var hm = hist.at_min || {};
+    var live = (r.live || {})[win] || {};
+    var rk = r.ranking || {};
+    var chips = [];
+    if (rk.rank != null) chips.push(h("span", { class: "chip" }, "#" + rk.rank));
+    if (rk.status) chips.push(h("span", { class: "chip " + (rk.status === "STRONG" ? "good" : rk.status === "FAILING" ? "bad" : "") }, STATUS_MS[rk.status] || rk.status));
+    if (r.technique && r.trade === false) chips.push(h("span", { class: "chip warn" }, "Rekod sahaja"));
+    var card = h("div", { class: "card" },
+      h("div", { class: "tech-head" }, h("b", null, r.label || r.name, r.entry_tf ? " " + r.entry_tf : ""), h("span", null, chips.length ? chips.map(function (c) { return [c, " "]; }) : null)));
+    var left = h("div", { class: "col" }, h("h3", null, "Sejarah isyarat, skor ≥ " + (hist.min_base != null ? hist.min_base : min)));
+    if (hm.n) {
+      left.appendChild(h("div", { class: "big " + tone(hm.avg_r) }, fmtR(hm.avg_r)));
+      left.appendChild(h("div", { class: "small" }, "purata setiap isyarat, selepas spread"));
+      left.appendChild(h("div", { class: "small" }, NF.format(hm.n) + " isyarat · menang " + pct(hm.win_pct)));
+      left.appendChild(h("div", { class: "small" }, "jumlah " + fmtR(hm.total_r, 1)));
+    } else {
+      left.appendChild(h("div", { class: "big flat" }, "—"));
+      left.appendChild(h("div", { class: "small" }, "Belum ada isyarat yang dinilai pada skor ini."));
+    }
+    var right = h("div", { class: "col" }, h("h3", null, "Live, " + WIN_LABEL[win].toLowerCase()));
+    if (live.entries) {
+      right.appendChild(h("div", { class: "big " + tone(live.total_r) }, live.closed ? fmtR(live.total_r, 2) : "—"));
+      right.appendChild(h("div", { class: "small" }, "jumlah R entry ditutup"));
+      right.appendChild(h("div", { class: "small" }, live.entries + " entry · " + live.wins + " untung · " + live.losses + " rugi"));
+      right.appendChild(h("div", { class: "small" }, live.open ? live.open + " belum ada keputusan" : "semua sudah ditutup"));
+    } else {
+      right.appendChild(h("div", { class: "big flat" }, "—"));
+      right.appendChild(h("div", { class: "small" }, "Tiada entry live dalam tempoh ini."));
+    }
+    card.appendChild(h("div", { class: "cols" }, left, right));
+    var m = r.monthly || {};
+    if (m.months && m.months.length) {
+      card.appendChild(h("div", { class: "charts" },
+        h("div", null, h("h3", { class: "sub", style: "font-size:12px;font-weight:600;margin:0" }, "Sejarah (R/bulan)"), barChart(m.history_r, m.history_n, m.months, "Sejarah isyarat")),
+        h("div", null, h("h3", { class: "sub", style: "font-size:12px;font-weight:600;margin:0" }, "Live (R/bulan)"), barChart(m.live_r, m.live_n, m.months, "Keputusan live"))));
+      var rows = [];
+      m.months.forEach(function (mo, i) {
+        if (m.history_n[i] || m.live_n[i]) {
+          rows.push(h("tr", null, h("td", null, monthLabel(mo)), h("td", null, m.history_n[i] ? fmtR(m.history_r[i], 1) + " / " + m.history_n[i] : "—"),
+            h("td", null, m.live_n[i] ? fmtR(m.live_r[i], 1) + " / " + m.live_n[i] : "—")));
+        }
+      });
+      if (rows.length) {
+        card.appendChild(h("details", { class: "table" }, h("summary", null, "Jadual bulanan"),
+          h("table", null, h("thead", null, h("tr", null, h("th", null, "Bulan"), h("th", null, "Sejarah R / n"), h("th", null, "Live R / n"))), h("tbody", null, rows))));
+      }
+    }
+    if (hist.first_utc) card.appendChild(h("div", { class: "small", style: "margin-top:8px" }, "Isyarat sejarah dinilai sejak " + when(hist.first_utc) + "."));
+    return card;
+  }
+  function renderPerf(d) {
+    var perf = d.performance || {};
+    var rows = perf.rows || [];
+    var seg = h("div", { class: "seg", role: "group", "aria-label": "Tempoh live" });
+    ["today", "d7", "all"].forEach(function (k) {
+      seg.appendChild(h("button", { "aria-pressed": state.win === k ? "true" : "false", onclick: function () { state.win = k; render(); } }, WIN_LABEL[k]));
+    });
+    var out = [seg];
+    var techs = rows.filter(function (r) { return r.technique; });
+    var others = rows.filter(function (r) { return !r.technique; });
+    var sec = h("section", null);
+    techs.forEach(function (r) { sec.appendChild(renderPerfRow(r, perf.min_base, state.win)); });
+    if (!techs.length) sec.appendChild(h("div", { class: "card empty" }, h("b", null, "Belum ada data prestasi"), "Data akan muncul selepas isyarat dinilai."));
+    out.push(sec);
+    if (others.length) {
+      var det = h("details", { class: "table" }, h("summary", null, "Strategi lain (" + others.length + ")"));
+      var wrap = h("div", { style: "margin-top:8px" });
+      others.forEach(function (r) { wrap.appendChild(renderPerfRow(r, perf.min_base, state.win)); });
+      det.appendChild(wrap);
+      out.push(h("section", null, det));
+    }
+    out.push(h("p", { class: "sub" }, "Sejarah ialah penilaian isyarat dengan spread " + (perf.spread != null ? perf.spread : "") +
+      " harga, bukan akaun sebenar. " + (perf.note || "") + " Live ialah entry yang benar-benar dibuka, dalam R (untung atau rugi berbanding risiko)."));
+    return out;
+  }
+
+  /* ---------------- Entry ---------------- */
+  function renderEntries(d) {
+    var e = d.entries || {};
+    var s = e.summary || {};
+    var out = [];
+    out.push(h("div", { class: "strip" },
+      h("div", null, h("b", null, s.opened != null ? s.opened : "—"), h("span", null, "dibuka")),
+      h("div", null, h("b", null, s.today != null ? s.today : "—"), h("span", null, "hari ini")),
+      h("div", null, h("b", null, (s.wins || 0) + "/" + (s.losses || 0)), h("span", null, "untung/rugi")),
+      h("div", null, h("b", { class: tone(s.avg_r) }, s.avg_r != null ? fmtR(s.avg_r) : "—"), h("span", null, "purata R"))));
+    var names = [];
+    (e.rows || []).forEach(function (r) { if (r.strategy && names.indexOf(r.strategy) < 0) names.push(r.strategy); });
+    var filters = h("div", { class: "filters" });
+    [["all", "Semua"], ["win", "Untung"], ["loss", "Rugi"], ["open", "Terbuka"]].forEach(function (f) {
+      filters.appendChild(h("button", { "aria-pressed": state.filter === f[0] ? "true" : "false", onclick: function () { state.filter = f[0]; render(); } }, f[1]));
+    });
+    var sel = h("select", { "aria-label": "Teknik", onchange: function (ev) { state.tech = ev.target.value; render(); } },
+      h("option", { value: "all" }, "Semua teknik"));
+    names.forEach(function (n) { sel.appendChild(h("option", { value: n, selected: state.tech === n ? true : null }, n)); });
+    filters.appendChild(sel);
+    out.push(filters);
+    var rows = (e.rows || []).filter(function (r) {
+      if (state.tech !== "all" && r.strategy !== state.tech) return false;
+      if (state.filter === "all") return true;
+      if (state.filter === "open") return r.state === "open" || r.state === "waiting";
+      return r.state === state.filter;
+    });
+    if (!rows.length) {
+      out.push(h("div", { class: "card empty" }, h("b", null, (e.rows || []).length ? "Tiada entry sepadan" : "Belum ada entry"),
+        (e.rows || []).length ? "Tukar penapis di atas." : "Entry yang dibuka akan dipaparkan di sini, dengan nota untung atau rugi."));
+    }
+    rows.forEach(function (r) {
+      var label = r.state === "win" ? "Untung" : r.state === "loss" ? "Rugi" : r.state === "flat" ? "Seimbang" : r.state === "waiting" ? "Limit" : "Terbuka";
+      out.push(h("div", { class: "card entry " + r.state },
+        h("div", { class: "stripe" }),
+        h("div", { class: "l1" }, (r.side || "") + " " + (r.strategy || "—") + (r.kind === "LIMIT" ? " · limit" : "")),
+        h("div", { class: "r " + (r.state === "win" ? "pos" : r.state === "loss" ? "neg" : "flat") }, r.r != null ? fmtR(r.r) : "—", h("small", null, label)),
+        h("div", { class: "l2" }, when(r.time_utc) + " · masuk " + (r.entry != null ? r.entry : "—") + " · SL " + (r.sl != null ? r.sl : "—") + " · TP " + (r.tp != null ? r.tp : "—") +
+          (r.rank != null ? " · rank " + r.rank : "") + (r.ai_priority != null ? " · AI " + Number(r.ai_priority).toFixed(1) : "")),
+        h("div", { class: "note" }, r.note)));
+    });
+    out.push(h("p", { class: "sub" }, e.note || ""));
+    return out;
+  }
+
+  /* ---------------- paparan ---------------- */
+  function render() {
+    renderTop();
+    var main = document.getElementById("main");
+    var keepScroll = window.scrollY;
+    main.textContent = "";
+    var d = state.data;
+    document.querySelectorAll("nav.tabs button").forEach(function (b) {
+      if (b.getAttribute("data-tab") === state.tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
+    if (!d) {
+      main.appendChild(h("div", { class: "card empty" }, h("b", null, state.error ? "Data belum tersedia" : "Memuatkan"),
+        state.error ? "Pastikan penerbit dashboard berjalan di komputer dan GitHub Pages sudah aktif." : "Sebentar."));
+      return;
+    }
+    if (d.schema !== 1) {
+      main.appendChild(h("div", { class: "card empty" }, h("b", null, "Versi data tidak dikenali"), "Kemas kini fail laman daripada penerbit."));
+      return;
+    }
+    var body = state.tab === "perf" ? renderPerf(d) : state.tab === "entry" ? renderEntries(d) : renderNow(d);
+    body.forEach(function (n) { main.appendChild(n); });
+    window.scrollTo(0, keepScroll);
+  }
+  function setTab(tab) {
+    state.tab = tab;
+    try { history.replaceState(null, "", "#" + tab); } catch (e) { /* abaikan */ }
+    render();
+    window.scrollTo(0, 0);
+  }
+  function load() {
+    return fetch(DATA_URL + "?t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (json) { state.data = json; state.error = null; })
+      .catch(function () { state.error = "Tidak dapat memuat data."; })
+      .then(render);
+  }
+  document.querySelectorAll("nav.tabs button").forEach(function (b) {
+    b.addEventListener("click", function () { setTab(b.getAttribute("data-tab")); });
+  });
+  function tabFromHash() {
+    var t = (location.hash || "").replace("#", "");
+    return t === "perf" || t === "entry" || t === "now" ? t : null;
+  }
+  if (tabFromHash()) state.tab = tabFromHash();
+  window.addEventListener("hashchange", function () {
+    var t = tabFromHash();
+    if (t && t !== state.tab) { state.tab = t; render(); window.scrollTo(0, 0); }
+  });
+  render();
+  load();
+  setInterval(load, REFRESH_MS);
+  setInterval(renderTop, 30000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    navigator.serviceWorker.register("sw.js").catch(function () { /* laman tetap berfungsi tanpa luar talian */ });
+  }
+  window.__dash = { state: state, render: render, load: load };
+})();
+</script>
+</body>
+</html>
