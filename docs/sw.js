@@ -1,5 +1,5 @@
 /* Service worker: data sentiasa dicuba dari rangkaian dahulu, fail laman dari cache dahulu. */
-var VERSION = "mt5ai-v1";
+var VERSION = "mt5ai-v3";
 var SHELL = ["./", "index.html", "manifest.webmanifest", "apple-touch-icon.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", function (event) {
