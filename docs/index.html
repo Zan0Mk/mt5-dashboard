@@ -146,6 +146,21 @@ details.alone { margin-top: 0; }
 .empty { text-align: center; color: var(--muted); padding: 32px 16px; }
 .empty b { color: var(--ink); display: block; margin-bottom: 4px; font-size: 17px; }
 
+/* pair (v2.10.0) */
+.pairbar { display: flex; gap: 8px; overflow-x: auto; padding: 10px 20px 2px; max-width: 680px; margin: 0 auto; scrollbar-width: none; }
+.pairbar::-webkit-scrollbar { display: none; }
+.pairbar button { flex: none; display: flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 7px 13px; min-height: 40px; cursor: pointer; font-size: 15px; }
+.pairbar button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; flex: none; }
+.dot.good { background: var(--win); } .dot.bad { background: var(--loss); } .dot.warn { background: var(--brass); }
+.prow { display: block; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); background: transparent; padding: 11px 0; cursor: pointer; min-height: 48px; }
+.prow .ptop { display: flex; align-items: center; gap: 9px; }
+.prow:first-child { border-top: 0; padding-top: 0; }
+.prow:last-child { padding-bottom: 0; }
+.prow .pname { font-weight: 600; flex: 1; }
+.prow .ptext { display: block; font-size: 14px; color: var(--muted); margin: 3px 0 0 17px; }
+.prow .pnum { font-size: 14px; white-space: nowrap; color: var(--muted); }
+
 nav.tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; background: var(--surface);
   border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom);
@@ -157,6 +172,7 @@ nav.tabs button[aria-current="page"] { color: var(--ink); font-weight: 700; box-
 </head>
 <body>
 <header class="top" id="top"></header>
+<div id="pairbar" class="pairbar" role="group" aria-label="Pair" hidden></div>
 <div id="notice"></div>
 <main id="main" aria-live="polite"></main>
 <nav class="tabs" aria-label="Bahagian">
@@ -171,7 +187,8 @@ nav.tabs button[aria-current="page"] { color: var(--ink); font-weight: 700; box-
   var REFRESH_MS = 60000;
   var STALE_MIN = 35;
   var PAGE = 20;
-  var state = { data: null, error: null, tab: "now", win: "all", filter: "all", tech: "all", shown: PAGE };
+  var state = { data: null, error: null, tab: "now", win: "all", filter: "all", tech: "all", shown: PAGE, pair: null };
+  try { state.pair = window.localStorage.getItem("mt5ai.pair"); } catch (e) { /* tiada storan: pair utama */ }
   var STATUS_MS = { STRONG: "Kukuh", NEUTRAL: "Neutral", FAILING: "Gagal", INSUFFICIENT: "Data kurang" };
   var WIN_LABEL = { today: "Hari ini", d7: "7 hari", all: "Semua" };
 
@@ -237,6 +254,57 @@ nav.tabs button[aria-current="page"] { color: var(--ink); font-weight: 700; box-
     return base + ", " + t;
   }
 
+  /* ---------------- pair (v2.10.0) ---------------- */
+  // data pair yang sedang dipaparkan: pair utama (fail itu sendiri) atau salah satu dalam d.pairs
+  function view() {
+    var d = state.data;
+    if (!d) return null;
+    if (!state.pair || state.pair === d.symbol) return d;
+    if (d.pairs && d.pairs[state.pair]) return d.pairs[state.pair];
+    var listed = (d.pair_list || []).some(function (p) { return p.symbol === state.pair; });
+    if (!listed) return d;                                   // pair lama yang tidak lagi Aktif: kembali ke pair utama
+    return { schema: 1, symbol: state.pair, generated_utc: d.generated_utc, settings: d.settings, errors: [],
+             now: { available: false }, why: {}, techniques: [], performance: { rows: [] }, entries: { rows: [] } };
+  }
+  function currentPair() { var v = view(); return v ? v.symbol : null; }
+  function pairList() { return (state.data && state.data.pair_list) || []; }
+  function pairTone(p) {
+    if (!p.has_data) return "";
+    if (p.status === "ACCEPTED" || p.status === "PENDING_PLACED") return "good";
+    return p.tone === "bad" ? "bad" : p.tone === "good" ? "good" : "warn";
+  }
+  function setPair(sym) {
+    state.pair = sym; state.tech = "all"; state.filter = "all"; state.shown = PAGE;
+    try { window.localStorage.setItem("mt5ai.pair", sym); } catch (e) { /* abaikan */ }
+    render();
+    window.scrollTo(0, 0);
+  }
+  function renderPairBar() {
+    var bar = document.getElementById("pairbar");
+    bar.textContent = "";
+    var list = pairList();
+    if (list.length < 2) { bar.hidden = true; return; }
+    bar.hidden = false;
+    var cur = currentPair();
+    list.forEach(function (p) {
+      bar.appendChild(h("button", { "aria-pressed": p.symbol === cur ? "true" : "false",
+        onclick: function () { setPair(p.symbol); } }, h("i", { class: "dot " + pairTone(p) }), p.symbol));
+    });
+  }
+  function renderAllPairs() {
+    var list = pairList();
+    if (list.length < 2) return null;
+    var card = h("div", { class: "card" });
+    list.forEach(function (p) {
+      var num = p.has_data ? (p.today != null ? p.today + " entry hari ini" : "") : "";
+      card.appendChild(h("button", { class: "prow", onclick: function () { setPair(p.symbol); } },
+        h("span", { class: "ptop" }, h("i", { class: "dot " + pairTone(p) }), h("span", { class: "pname" }, p.symbol),
+          h("span", { class: "pnum" }, num)),
+        h("span", { class: "ptext" }, p.enabled === false ? "Dimatikan" : (p.headline || "—"))));
+    });
+    return h("section", null, head("Semua pair", list.length + " pair"), card);
+  }
+
   /* ---------------- kepala dan notis ---------------- */
   function ageMinutes() {
     if (!state.data) return null;
@@ -249,7 +317,7 @@ nav.tabs button[aria-current="page"] { color: var(--ink); font-weight: 700; box-
     var stale = mins == null || mins > STALE_MIN;
     var top = document.getElementById("top");
     top.textContent = "";
-    top.appendChild(h("div", { class: "brand" + (d && stale ? " stale" : "") }, h("i"), d ? d.symbol : "MT5 AI"));
+    top.appendChild(h("div", { class: "brand" + (d && stale ? " stale" : "") }, h("i"), d ? currentPair() : "MT5 AI"));
     top.appendChild(h("div", { class: "age" + (d && stale ? " stale" : "") }, d ? ago(d.generated_utc) : (state.error ? "Tiada data" : "Memuatkan")));
     var notice = document.getElementById("notice");
     notice.textContent = "";
@@ -259,9 +327,10 @@ nav.tabs button[aria-current="page"] { color: var(--ink); font-weight: 700; box-
       notice.appendChild(h("div", { class: "notice bad" }, "Data lapuk. Penerbit di komputer mungkin berhenti atau komputer tidur."));
     } else if (d && state.error) {
       notice.appendChild(h("div", { class: "notice" }, "Tidak dapat memuat data terkini. Memaparkan data tersimpan."));
-    } else if (d && d.errors && d.errors.length) {
-      notice.appendChild(h("div", { class: "notice" }, "Sebahagian data tidak dapat dibaca: " + d.errors.join(", ") + "."));
+    } else if (view() && view().errors && view().errors.length) {
+      notice.appendChild(h("div", { class: "notice" }, "Sebahagian data tidak dapat dibaca: " + view().errors.join(", ") + "."));
     }
+    renderPairBar();
   }
 
   /* ---------------- Sekarang ---------------- */
@@ -505,7 +574,9 @@ nav.tabs button[aria-current="page"] { color: var(--ink); font-weight: 700; box-
       main.appendChild(h("div", { class: "card empty" }, h("b", null, "Versi data tidak dikenali"), "Kemas kini fail laman daripada penerbit."));
       return;
     }
-    var body = state.tab === "perf" ? renderPerf(d) : state.tab === "entry" ? renderEntries(d) : renderNow(d);
+    var v = view();
+    var body = state.tab === "perf" ? renderPerf(v) : state.tab === "entry" ? renderEntries(v) : renderNow(v);
+    if (state.tab === "now") { var all = renderAllPairs(); if (all) body.push(all); }
     body.forEach(function (n) { main.appendChild(n); });
     main.querySelectorAll("details.more").forEach(function (el, i) {
       if (openKeys.indexOf(i + ":" + el.firstChild.textContent) >= 0) el.setAttribute("open", "");
